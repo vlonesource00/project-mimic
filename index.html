@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KESTREL STATION — Aphelion Deep Survey Platform</title>
+<style>
+  :root{
+    --amber:#ffb347; --cyan:#67e8f9; --green:#7bf7a0; --red:#ff6b6b;
+    --panel:rgba(6,12,18,.82); --line:rgba(103,232,249,.28);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;
+    font-family:"SF Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;color:#cfe9f2}
+  canvas{display:block}
+  #app{position:fixed;inset:0}
+
+  .hidden{display:none !important}
+  .fade{transition:opacity .35s ease}
+
+  /* ---------- boot / lock screen ---------- */
+  #boot{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 40%,#06121c 0%,#000 70%);cursor:pointer}
+  #boot .card{width:min(760px,92vw);border:1px solid var(--line);background:var(--panel);
+    padding:28px 32px;box-shadow:0 0 60px rgba(0,180,255,.09) inset, 0 0 40px rgba(0,0,0,.8)}
+  #boot h1{margin:0 0 2px;font-size:26px;letter-spacing:.32em;color:var(--cyan);font-weight:600}
+  #boot h2{margin:0 0 18px;font-size:11px;letter-spacing:.34em;color:#5c7f8c;font-weight:400}
+  #boot .rule{height:1px;background:linear-gradient(90deg,var(--line),transparent);margin:14px 0}
+  #boot .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;font-size:12px;line-height:1.75;color:#9fc0cc}
+  #boot kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;margin-right:8px;
+    border:1px solid var(--line);border-radius:3px;background:rgba(103,232,249,.07);color:var(--cyan);font-size:11px}
+  #boot .go{margin-top:22px;text-align:center;font-size:13px;letter-spacing:.28em;color:var(--amber);
+    animation:pulse 1.9s ease-in-out infinite}
+  #boot .prog{margin-top:14px;height:3px;background:rgba(103,232,249,.12);overflow:hidden}
+  #boot .prog i{display:block;height:100%;width:0%;background:var(--cyan);transition:width .2s}
+  @keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+
+  /* ---------- hud ---------- */
+  #hud{position:fixed;inset:0;z-index:20;pointer-events:none}
+  #cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;opacity:.75}
+  #cross:before,#cross:after{content:"";position:absolute;background:rgba(200,240,255,.85)}
+  #cross:before{left:8px;top:0;width:2px;height:18px}
+  #cross:after{left:0;top:8px;width:18px;height:2px}
+  #cross.act{opacity:1;transform:scale(1.35)}
+  #cross.act:before,#cross.act:after{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+  #cross.spec{opacity:.25}
+
+  #prompt{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);
+    border:1px solid var(--line);background:var(--panel);padding:7px 16px;font-size:13px;letter-spacing:.06em;
+    white-space:nowrap;opacity:0;transition:opacity .12s}
+  #prompt.on{opacity:1}
+  #prompt b{color:var(--amber);font-weight:600}
+
+  #stats{position:absolute;left:14px;top:12px;font-size:11px;line-height:1.65;color:#6f95a3;
+    text-shadow:0 0 8px #000;white-space:pre}
+  #stats .k{color:var(--cyan)}
+  #mode{position:absolute;right:14px;top:12px;font-size:11px;letter-spacing:.22em;color:#6f95a3;text-align:right}
+  #mode b{color:var(--amber)}
+
+  #toasts{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);display:flex;
+    flex-direction:column;align-items:center;gap:6px}
+  .toast{border-left:2px solid var(--amber);background:var(--panel);padding:6px 14px;font-size:12px;
+    color:#dbeef6;animation:tin .3s ease;white-space:nowrap}
+  @keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  #vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.55) 100%)}
+  #hand{position:absolute;right:22px;bottom:22px;font-size:11px;color:#6f95a3;text-align:right;line-height:1.6}
+  #hand b{color:var(--green)}
+
+  /* ---------- terminal overlay ---------- */
+  #screen{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:rgba(2,7,11,.72);backdrop-filter:blur(3px)}
+  #screen .win{width:min(860px,92vw);max-height:82vh;overflow:auto;border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(8,18,26,.96),rgba(4,10,15,.96));padding:22px 26px;
+    box-shadow:0 0 80px rgba(0,0,0,.9), 0 0 40px rgba(0,190,255,.08) inset}
+  #screen h3{margin:0 0 4px;font-size:15px;letter-spacing:.26em;color:var(--cyan)}
+  #screen .sub{font-size:10px;letter-spacing:.3em;color:#5c7f8c;margin-bottom:16px}
+  #screen .body{font-size:12.5px;line-height:1.85;color:#b8d6e2;white-space:pre-wrap}
+  #screen .body em{color:var(--amber);font-style:normal}
+  #screen .body s{color:var(--red);text-decoration:none}
+  #screen .body u{color:var(--green);text-decoration:none}
+  #screen .close{margin-top:18px;font-size:11px;letter-spacing:.24em;color:#5c7f8c;text-align:right}
+  #screen table{border-collapse:collapse;width:100%;font-size:12px;margin:6px 0}
+  #screen td{padding:3px 10px 3px 0;border-bottom:1px solid rgba(103,232,249,.1)}
+  #screen td:first-child{color:#6f95a3;width:38%}
+
+  /* ---------- help ---------- */
+  #help{position:fixed;right:16px;top:44px;z-index:30;width:280px;border:1px solid var(--line);
+    background:var(--panel);padding:14px 16px;font-size:11.5px;line-height:1.8;color:#9fc0cc}
+  #help h4{margin:0 0 8px;font-size:11px;letter-spacing:.26em;color:var(--cyan)}
+  #help kbd{display:inline-block;min-width:20px;text-align:center;padding:0 5px;margin-right:7px;
+    border:1px solid var(--line);border-radius:3px;background:rgba(103,232,249,.07);color:var(--cyan)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud" class="hidden">
+  <div id="vig"></div>
+  <div id="cross"></div>
+  <div id="stats"></div>
+  <div id="mode">CREW &middot; <b>WALK</b></div>
+  <div id="prompt"></div>
+  <div id="toasts"></div>
+  <div id="hand"></div>
+</div>
+
+<div id="help" class="hidden">
+  <h4>SYSTEMS</h4>
+  <div><kbd>WASD</kbd>move &nbsp; <kbd>⇧</kbd>sprint &nbsp; <kbd>␣</kbd>jump</div>
+  <div><kbd>E</kbd>interact / sit / drop</div>
+  <div><kbd>F</kbd>toggle handheld lamp</div>
+  <div><kbd>LMB</kbd>throw carried object</div>
+  <div><kbd>V</kbd>spectator debug cam</div>
+  <div><kbd>B</kbd>collider wireframe (spectator)</div>
+  <div><kbd>G</kbd>toggle station gravity</div>
+  <div><kbd>H</kbd>hide this panel</div>
+  <div><kbd>ESC</kbd>release mouse</div>
+</div>
+
+<div id="screen" class="hidden">
+  <div class="win">
+    <h3 id="screen-title">TERMINAL</h3>
+    <div class="sub" id="screen-sub"></div>
+    <div class="body" id="screen-body"></div>
+    <div class="close">[ E / ESC ] DISCONNECT</div>
+  </div>
+</div>
+
+<div id="boot">
+  <div class="card">
+    <h1>KESTREL STATION</h1>
+    <h2>APHELION DEEP SURVEY PLATFORM &middot; KX-9 &middot; ORBIT: CYGNUS X-1 HALO</h2>
+    <div class="rule"></div>
+    <div class="grid">
+      <div><kbd>WASD</kbd>walk</div><div><kbd>⇧</kbd>sprint</div>
+      <div><kbd>␣</kbd>jump</div><div><kbd>E</kbd>interact</div>
+      <div><kbd>F</kbd>handheld lamp</div><div><kbd>LMB</kbd>throw held object</div>
+      <div><kbd>V</kbd>spectator flight cam</div><div><kbd>B</kbd>collider debug</div>
+      <div><kbd>G</kbd>toggle gravity</div><div><kbd>H</kbd>help panel</div>
+    </div>
+    <div class="prog"><i id="bootbar"></i></div>
+    <div class="go" id="bootgo">ASSEMBLING STATION…</div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "kestrel",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:\\Users\\MARTIM~1\\AppData\\Local\\Temp\\claude\\C--Users-Martim-Costa-Desktop-nigger-competition\\91a9e742-5a8b-48e8-a172-675b467ec85a\\scratchpad\\serve.js",
+        "C:\\Users\\Martim Costa\\Desktop\\nigger\\competition",
+        "5173"
+      ],
+      "port": 5173
+    }
+  ]
+}
