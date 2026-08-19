@@ -21,6 +21,8 @@ const _fwd = new THREE.Vector3();
 const _rgt = new THREE.Vector3();
 const _wish = new THREE.Vector3();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _ca = new THREE.Vector3();
+const _cb = new THREE.Vector3();
 
 export class Player {
   constructor(world, dom) {
@@ -37,12 +39,27 @@ export class Player {
     this.bob = 0;
     this.bobAmt = 0;
     this.locked = false;
+    // Third person.  Not a debug view — a mimic that can be anybody has an
+    // obvious reason to want to look at what it currently is, and the kill
+    // animations are only worth having if there is something to watch them
+    // from.  camDist is eased separately from camWant so walking into a
+    // corridor pulls the camera in fast and leaving it lets go slowly.
+    this.thirdPerson = false;
+    this.camWant = 3.1;
+    this.camDist = 0;
     this.seated = null;
     this.scoped = null;
     this.fov = 72;
     this.targetFov = 72;
     this.sensitivity = 0.0022;
     this.landShake = 0;
+    // Two dials the mimic turns: crouching drops the eye and halves the pace,
+    // and moveScale is whatever else is slowing you down — a body over your
+    // shoulder, a form that does not fit, a leg you have not finished growing.
+    this.crouch = false;
+    this.crouchAmt = 0;
+    this.moveScale = 1;
+    this.sprintAllowed = true;
 
     world.playerPos = this.pos.clone();
     world.player = this;
@@ -68,11 +85,18 @@ export class Player {
     this.lampOn = false;
   }
 
+  toggleView() {
+    this.thirdPerson = !this.thirdPerson;
+    this.world.emit('view', this.thirdPerson);
+    this.world.emit('toast', { text: this.thirdPerson ? 'Third person' : 'First person', kind: 'amber' });
+  }
+
   _bind() {
     const dn = e => {
       if (e.repeat) return;
       this.keys[e.code] = true;
       if (e.code === 'KeyF') this.toggleLamp();
+      if (e.code === 'KeyZ') this.toggleView();
       if (e.code === 'Space' && this.locked) e.preventDefault();
     };
     const up = e => { this.keys[e.code] = false; };
@@ -151,15 +175,52 @@ export class Player {
     }
 
     if (this.enabled) {
+      this.crouchAmt += ((this.crouch ? 1 : 0) - this.crouchAmt) * Math.min(1, dt * 11);
       const bobY = Math.sin(this.bob * 2) * 0.035 * this.bobAmt;
       const bobX = Math.sin(this.bob) * 0.03 * this.bobAmt;
       const shake = this.landShake;
       this.landShake *= 0.86;
-      w.rig.position.set(
-        this.pos.x + bobX * Math.cos(this.yaw),
-        this.pos.y + EYE + bobY - shake,
-        this.pos.z - bobX * Math.sin(this.yaw),
-      );
+      let ex = this.pos.x + bobX * Math.cos(this.yaw);
+      let ey = this.pos.y + EYE - this.crouchAmt * 0.62 + bobY - shake;
+      let ez = this.pos.z - bobX * Math.sin(this.yaw);
+
+      if (this.thirdPerson) {
+        // Straight back along the look vector, over the right shoulder, and
+        // no further than the first wall.  The collider already answers this
+        // exact question for line of sight, so the camera asks it the same way
+        // the crew ask it about you — walk into a service crawl and the view
+        // closes up on your own back instead of ending up outside the hull.
+        const cp = Math.cos(this.pitch);
+        const bx = Math.sin(this.yaw) * cp;
+        // the boom runs *backwards* along the look vector, so its rise is the
+        // negation of the look's — look up and the camera drops behind you
+        const by = -Math.sin(this.pitch);
+        const bz = Math.cos(this.yaw) * cp;
+        const sx = Math.cos(this.yaw) * 0.34, sz = -Math.sin(this.yaw) * 0.34;
+        ex += sx; ez += sz;
+
+        const col = w.collider;
+        let want = this.camWant;
+        if (col && col.losBlocked) {
+          _ca.set(ex, ey, ez);
+          let d = want;
+          for (; d > 0.45; d -= 0.28) {
+            _cb.set(ex + bx * d, ey + by * d + 0.10, ez + bz * d);
+            if (!col.losBlocked(_ca, _cb)) break;
+          }
+          want = Math.max(0.45, d);
+        }
+        // snap in when something intrudes, drift out when it clears
+        const k = want < this.camDist ? 24 : 7;
+        this.camDist += (want - this.camDist) * Math.min(1, dt * k);
+        ex += bx * this.camDist;
+        ey += by * this.camDist + 0.24 * Math.min(1, this.camDist);
+        ez += bz * this.camDist;
+      } else {
+        this.camDist = 0;
+      }
+
+      w.rig.position.set(ex, ey, ez);
       _e.z = bobX * 0.25;
       w.rig.quaternion.setFromEuler(_e);
     }
@@ -187,8 +248,9 @@ export class Player {
 
   _walk(dt) {
     const k = this.keys;
-    const sprint = (k.ShiftLeft || k.ShiftRight) ? 1.85 : 1;
-    const speed = 4.2 * sprint;
+    const sprint = ((k.ShiftLeft || k.ShiftRight) && this.sprintAllowed && !this.crouch) ? 1.85 : 1;
+    this.sprinting = sprint > 1 && this.vel.lengthSq() > 4;
+    const speed = 4.2 * sprint * this.moveScale * (this.crouch ? 0.48 : 1);
     const dir = this._wishDir();
 
     const accel = this.grounded ? 46 : 8;

@@ -381,6 +381,9 @@ export function locker(w = 0.8, h = 2.0) {
     handles.push({ geo: boxGeo(0.04, 0.16, 0.05, 1), pos: [(i % 2 ? .38 : -.05) * w, (i < 2 ? .22 : -.22) * h, 0.33] });
   }
   g.add(mergeParts(handles, A.mat.steel));
+  // Big enough to fold somebody into.  sense.js collects these at boot as the
+  // station's stash points; a body in one stops being evidence.
+  g.userData.stash = true;
   return g;
 }
 

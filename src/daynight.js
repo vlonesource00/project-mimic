@@ -19,7 +19,7 @@ import { A } from './assets.js';
 // One shipboard day in real seconds.  Twelve minutes is long enough that the
 // light changes are a mood rather than a strobe, short enough that a player
 // who sits on the terrace sees a sunset.
-const DAY_LEN = 720;
+const DAY_LEN = 1800;
 const START_HOUR = 9.25;
 
 // keyframes: [hour, light level 0..1, sky colour]

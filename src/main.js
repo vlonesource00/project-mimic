@@ -12,6 +12,10 @@ import { buildInterior } from './interior.js';
 import { buildExterior } from './exterior.js';
 import { buildDayNight } from './daynight.js';
 import { polishNav, buildNPCs } from './npc.js';
+import { buildEconomy } from './economy.js';
+import { buildSense } from './sense.js';
+import { buildSecurity } from './security.js';
+import { buildAlien } from './alien.js';
 import { Player } from './player.js';
 import { Spectator } from './spectator.js';
 import { Interact } from './interact.js';
@@ -96,15 +100,23 @@ async function boot() {
   // The waypoint graph was drawn on a plan; the collider knows what is actually
   // in the way.  Repair the routes first, start the deck clock, then wake
   // everybody up — the population reads the clock on its very first frame.
-  let npcs = null;
+  let npcs = null, eco = null, alien = null, sec = null;
   await stage(0.92, 'WAKING THE CREW…', () => {
     polishNav(world);
     buildDayNight(world);
     npcs = buildNPCs(world);
+    eco = buildEconomy(world);
   });
 
   const spectator = new Spectator(world, player);
   const interact = new Interact(world, player);
+  // the mimic goes on last: it reaches into the population, the economy and
+  // the collider, and all three have to exist before it can look at anything
+  // sensing goes in before either of them: security reads it to find bodies
+  // and the mimic reads it to find out whether it has been read.
+  buildSense(world, player);
+  sec = buildSecurity(world, player);
+  alien = buildAlien(world, player, interact);
 
   /* ---------------- post ---------------- */
   const composer = new EffectComposer(renderer);
@@ -153,7 +165,7 @@ async function boot() {
   tick();
 
   // expose for console poking; harmless and very handy while building
-  window.KESTREL = { world, player, spectator, interact, ui, npcs, renderer, composer, THREE, A };
+  window.KESTREL = { world, player, spectator, interact, ui, npcs, eco, sec, alien, sense: world.sense, renderer, composer, THREE, A };
 }
 
 boot().catch(err => {

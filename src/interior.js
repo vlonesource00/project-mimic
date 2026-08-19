@@ -2138,7 +2138,10 @@ function wireSystems(g) {
         if (!near && openers) {
           for (let i = 0; i < openers.length; i++) {
             tmp.copy(d.pos).sub(openers[i]);
-            if (tmp.lengthSq() < 16) { near = true; break; }
+            // Wider than the player's four metres on purpose: an NPC walking
+            // a corridor at full stride needs the hatch already moving when
+            // it arrives, or it scrapes the panel and has to go round itself.
+            if (tmp.lengthSq() < 34) { near = true; break; }
           }
         }
         d.target = (!d.locked && near) ? 1 : 0;

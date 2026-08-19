@@ -12,6 +12,25 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 const _closest = new THREE.Vector3(), _n = new THREE.Vector3();
 const _tri = new THREE.Triangle();
 
+/** Möller–Trumbore against the flat triangle array, double sided. */
+function rayTri(P, p, ox, oy, oz, dx, dy, dz, maxT) {
+  const e1x = P[p + 3] - P[p], e1y = P[p + 4] - P[p + 1], e1z = P[p + 5] - P[p + 2];
+  const e2x = P[p + 6] - P[p], e2y = P[p + 7] - P[p + 1], e2z = P[p + 8] - P[p + 2];
+  const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x;
+  const det = e1x * hx + e1y * hy + e1z * hz;
+  if (det > -1e-9 && det < 1e-9) return false;       // parallel
+  const f = 1 / det;
+  const sx = ox - P[p], sy = oy - P[p + 1], sz = oz - P[p + 2];
+  const u = f * (sx * hx + sy * hy + sz * hz);
+  if (u < 0 || u > 1) return false;
+  const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+  const v = f * (dx * qx + dy * qy + dz * qz);
+  if (v < 0 || u + v > 1) return false;
+  const t = f * (e2x * qx + e2y * qy + e2z * qz);
+  // the small margins stop a viewer standing flush against a wall blinding itself
+  return t > 0.06 && t < maxT - 0.06;
+}
+
 export class Collider {
   constructor(cellSize = 3) {
     this.cell = cellSize;
@@ -117,6 +136,60 @@ export class Collider {
         }
     return out;
   }
+
+  /**
+   * Line of sight.  True when anything solid stands between the two points.
+   *
+   * Walks the spatial hash cell by cell along the segment (Amanatides & Woo) and
+   * ray-tests only the triangles in the cells the segment actually crosses, so a
+   * 20 m sight line touches ~8 cells instead of the ~500 a sphere sweep of the
+   * same length would.  The stealth system runs a handful of these every frame,
+   * so it has to stay cheap.
+   */
+  segmentBlocked(ax, ay, az, bx, by, bz) {
+    if (!this._built) return false;
+    let dx = bx - ax, dy = by - ay, dz = bz - az;
+    const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 1e-4) return false;
+    dx /= len; dy /= len; dz /= len;
+
+    const cs = this.cell;
+    let i = Math.floor(ax / cs), j = Math.floor(ay / cs), k = Math.floor(az / cs);
+    const si = dx > 0 ? 1 : -1, sj = dy > 0 ? 1 : -1, sk = dz > 0 ? 1 : -1;
+    const INF = Infinity;
+    const tdx = dx !== 0 ? Math.abs(cs / dx) : INF;
+    const tdy = dy !== 0 ? Math.abs(cs / dy) : INF;
+    const tdz = dz !== 0 ? Math.abs(cs / dz) : INF;
+    // ray distance to the first cell boundary on each axis
+    let tx = dx !== 0 ? ((dx > 0 ? i + 1 : i) * cs - ax) / dx : INF;
+    let ty = dy !== 0 ? ((dy > 0 ? j + 1 : j) * cs - ay) / dy : INF;
+    let tz = dz !== 0 ? ((dz > 0 ? k + 1 : k) * cs - az) / dz : INF;
+
+    const seen = this._losSeen || (this._losSeen = new Set());
+    seen.clear();
+    const P = this.posF;
+
+    for (let step = 0; step < 512; step++) {
+      const arr = this.map.get(i + ',' + j + ',' + k);
+      if (arr) {
+        for (let n = 0; n < arr.length; n++) {
+          const t = arr[n];
+          if (seen.has(t)) continue;
+          seen.add(t);
+          if (rayTri(P, t * 9, ax, ay, az, dx, dy, dz, len)) return true;
+        }
+      }
+      const tNext = tx < ty ? (tx < tz ? tx : tz) : (ty < tz ? ty : tz);
+      if (tNext > len) break;
+      if (tNext === tx) { i += si; tx += tdx; }
+      else if (tNext === ty) { j += sj; ty += tdy; }
+      else { k += sk; tz += tdz; }
+    }
+    return false;
+  }
+
+  /** Convenience wrapper for the vector-holding callers. */
+  losBlocked(a, b) { return this.segmentBlocked(a.x, a.y, a.z, b.x, b.y, b.z); }
 
   /**
    * Push a sphere out of every triangle it intersects.

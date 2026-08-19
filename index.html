@@ -51,9 +51,15 @@
   #prompt.on{opacity:1}
   #prompt b{color:var(--amber);font-weight:600}
 
-  #stats{position:absolute;left:14px;top:12px;font-size:11px;line-height:1.65;color:#6f95a3;
-    text-shadow:0 0 8px #000;white-space:pre}
+  #stats{position:absolute;left:14px;top:12px;font-size:10px;line-height:1.6;color:#4e6d7a;
+    text-shadow:0 0 8px #000;white-space:pre;opacity:.8}
   #stats .k{color:var(--cyan)}
+  #stats b{color:#7fb2c2;font-weight:600}
+  #stats i{font-style:normal}
+  #stats i.ok{color:var(--green)}
+  #stats i.warn{color:var(--amber)}
+  #stats i.bad{color:var(--red)}
+  #stats i.dim{color:#527481}
   #mode{position:absolute;right:14px;top:12px;font-size:11px;letter-spacing:.22em;color:#6f95a3;text-align:right}
   #mode b{color:var(--amber)}
 
@@ -64,8 +70,90 @@
   @keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
   #vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.55) 100%)}
+  /* taking fire: the edges go red and stay red while you are low */
+  #hurt{position:absolute;inset:0;pointer-events:none;opacity:0;
+    background:radial-gradient(ellipse at center,transparent 26%,rgba(196,26,14,.82) 100%)}
+  /* the radio window — the one bar that decides whether the run continues */
+  #radio{position:absolute;left:50%;top:21%;transform:translateX(-50%);width:300px;
+    text-align:center;display:none;pointer-events:none;
+    font:600 11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.2em;
+    color:#ffb347;text-shadow:0 0 12px rgba(255,140,42,.7)}
+  #radio u{display:block;height:5px;margin-top:6px;text-decoration:none;
+    background:rgba(40,22,10,.85);box-shadow:0 0 0 1px rgba(255,179,71,.4)}
+  #radio s{display:block;height:100%;width:0;text-decoration:none;
+    background:#ff8c2a;box-shadow:0 0 12px #ff8c2a}
   #hand{position:absolute;right:22px;bottom:22px;font-size:11px;color:#6f95a3;text-align:right;line-height:1.6}
   #hand b{color:var(--green)}
+
+  /* ---------- what the mimic is actually spending ----------
+     The old HUD put the shape, the hunger and the station's mood at the
+     bottom of the same grey debug column as the triangle count, at eleven
+     pixels, in a monospace blob.  These three things decide whether a run
+     survives the next ten seconds, so they get their own real estate, their
+     own weight, and colour that only ever means one thing. */
+  #mimic{position:absolute;left:14px;bottom:14px;width:236px;padding:9px 12px 10px;
+    border-left:2px solid var(--line);font-size:11px;letter-spacing:.04em;
+    background:linear-gradient(90deg,rgba(4,10,16,.88),rgba(4,10,16,.30))}
+  #mimic.raw{border-left-color:rgba(255,107,107,.75)}
+  #mimic .ident{display:flex;align-items:baseline;gap:7px;margin-bottom:8px}
+  #mimic .ident b{font-size:13px;letter-spacing:.12em;color:var(--cyan);font-weight:600;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:148px}
+  #mimic .ident span{font-size:10px;color:#5c7f8c;letter-spacing:.06em;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  #mimic.raw .ident b{color:var(--red);text-shadow:0 0 12px rgba(255,107,107,.55)}
+
+  .meter{display:flex;align-items:center;gap:7px;margin:3px 0}
+  .meter .lab{width:36px;font-size:9px;letter-spacing:.14em;color:#527481}
+  .meter .track{flex:1;height:6px;overflow:hidden;background:rgba(103,232,249,.10);
+    box-shadow:inset 0 0 0 1px rgba(103,232,249,.14)}
+  .meter .track i{display:block;height:100%;width:100%;background:var(--cyan);
+    transition:width .22s linear,background .3s}
+  .meter .val{width:42px;text-align:right;font-size:10px;color:#9fc0cc;font-variant-numeric:tabular-nums}
+  .meter.warn .lab{color:var(--amber)}
+  .meter.warn .track i{background:var(--amber)}
+  .meter.warn .val{color:var(--amber)}
+  .meter.bad .lab{color:var(--red)}
+  .meter.bad .track i{background:var(--red);box-shadow:0 0 10px var(--red)}
+  .meter.bad .val{color:var(--red)}
+  .meter.crit{animation:mflash .9s steps(1) infinite}
+  @keyframes mflash{50%{opacity:.32}}
+
+  #m-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+  #m-tags i{font-style:normal;font-size:9px;letter-spacing:.1em;color:#7fa6b4;padding:1px 5px;
+    border:1px solid rgba(103,232,249,.18)}
+  #m-tags i.hot{color:var(--red);border-color:rgba(255,107,107,.45)}
+  #m-carry{margin-top:6px;font-size:10px;letter-spacing:.1em;color:var(--red);display:none}
+  #m-carry.on{display:block}
+
+  /* ---------- are you being looked at, right now ----------
+     Sits under the crosshair because it is the only read-out you need while
+     your eyes are on the room rather than on the corner of the screen. */
+  #see{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:4px;opacity:0;transition:opacity .25s}
+  #see.on{opacity:1}
+  #see .pips{display:flex;gap:3px}
+  #see .pips i{width:17px;height:3px;background:rgba(150,190,205,.20)}
+  #see .pips i.f{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+  #see.hot .pips i.f{background:var(--red);box-shadow:0 0 10px var(--red)}
+  #see b{font-size:9px;font-weight:600;letter-spacing:.24em;color:var(--amber);text-shadow:0 0 10px #000}
+  #see.hot b{color:var(--red);animation:mflash .5s steps(1) infinite}
+
+  /* ---------- the station's mood ---------- */
+  #alertchip{position:absolute;left:50%;top:12px;transform:translateX(-50%);
+    font-size:10px;letter-spacing:.26em;padding:3px 14px;color:#6f95a3;
+    border:1px solid rgba(103,232,249,.18);background:rgba(6,12,18,.6);
+    opacity:0;transition:opacity .3s;white-space:nowrap}
+  #alertchip.on{opacity:1}
+  #alertchip.warn{color:var(--amber);border-color:rgba(255,179,71,.42)}
+  #alertchip.bad{color:var(--red);border-color:rgba(255,107,107,.5);background:rgba(38,8,8,.55);
+    animation:mflash 1s steps(1) infinite}
+
+  /* ---------- why you are here ---------- */
+  #objective{position:absolute;right:14px;top:34px;max-width:290px;text-align:right;
+    font-size:11px;line-height:1.55}
+  #objective u{display:block;text-decoration:none;font-size:9px;letter-spacing:.26em;
+    color:#527481;margin-bottom:2px}
+  #objective b{color:#bcdae5;font-weight:400}
 
   /* ---------- terminal overlay ---------- */
   #screen{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
@@ -98,11 +186,24 @@
 <div id="hud" class="hidden">
   <div id="vig"></div>
   <div id="cross"></div>
+  <div id="hurt"></div>
+  <div id="radio">SECURITY CALL IN PROGRESS<u><s></s></u></div>
   <div id="stats"></div>
   <div id="mode">CREW &middot; <b>WALK</b></div>
   <div id="prompt"></div>
   <div id="toasts"></div>
   <div id="hand"></div>
+  <div id="alertchip">STATION QUIET</div>
+  <div id="objective"><u>OBJECTIVE</u><b></b></div>
+  <div id="see"><b>NOTICED</b><span class="pips"><i></i><i></i><i></i><i></i></span></div>
+  <div id="mimic">
+    <div class="ident"><b>TRUE SHAPE</b><span></span></div>
+    <div class="meter" id="m-shape"><span class="lab">SHAPE</span><span class="track"><i></i></span><span class="val">—</span></div>
+    <div class="meter" id="m-bio"><span class="lab">BIO</span><span class="track"><i></i></span><span class="val">100</span></div>
+    <div class="meter" id="m-hp"><span class="lab">BODY</span><span class="track"><i></i></span><span class="val">100</span></div>
+    <div id="m-tags"></div>
+    <div id="m-carry"></div>
+  </div>
 </div>
 
 <div id="help" class="hidden">
@@ -110,7 +211,12 @@
   <div><kbd>WASD</kbd>move &nbsp; <kbd>⇧</kbd>sprint &nbsp; <kbd>␣</kbd>jump</div>
   <div><kbd>E</kbd>interact / sit / drop</div>
   <div><kbd>F</kbd>toggle handheld lamp</div>
-  <div><kbd>LMB</kbd>throw carried object</div>
+  <div><kbd>LMB</kbd>assassinate &middot; throw carried object</div>
+  <div><kbd>R</kbd>read a face &middot; absorb a body &middot; pick a pocket</div>
+  <div><kbd>Q</kbd>next stolen form &middot; hold to revert</div>
+  <div><kbd>C</kbd>crouch &nbsp; <kbd>X</kbd>carry / dump a body</div>
+  <div><kbd>T</kbd>counter &nbsp; <kbd>J</kbd>ledger &nbsp; <kbd>K</kbd>work a shift</div>
+  <div><kbd>Z</kbd>first / third person</div>
   <div><kbd>V</kbd>spectator debug cam</div>
   <div><kbd>B</kbd>collider wireframe (spectator)</div>
   <div><kbd>G</kbd>toggle station gravity</div>
@@ -135,7 +241,11 @@
     <div class="grid">
       <div><kbd>WASD</kbd>walk</div><div><kbd>⇧</kbd>sprint</div>
       <div><kbd>␣</kbd>jump</div><div><kbd>E</kbd>interact</div>
-      <div><kbd>F</kbd>handheld lamp</div><div><kbd>LMB</kbd>throw held object</div>
+      <div><kbd>F</kbd>handheld lamp</div><div><kbd>LMB</kbd>assassinate / throw</div>
+      <div><kbd>R</kbd>read &middot; absorb &middot; pickpocket</div><div><kbd>Q</kbd>change form</div>
+      <div><kbd>C</kbd>crouch</div><div><kbd>X</kbd>carry a body</div>
+      <div><kbd>T</kbd>counter</div><div><kbd>J</kbd>ledger</div>
+      <div><kbd>Z</kbd>third person</div><div><kbd>K</kbd>work a shift</div>
       <div><kbd>V</kbd>spectator flight cam</div><div><kbd>B</kbd>collider debug</div>
       <div><kbd>G</kbd>toggle gravity</div><div><kbd>H</kbd>help panel</div>
     </div>
